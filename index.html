@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>數學邏輯挑戰 - 無負數版</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --success: #47cf73;
+            --hint: #f5a623;
+            --text-main: #2c3e50;
+        }
+        body { font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; background: #f8f9fa; display: flex; flex-direction: column; align-items: center; padding: 20px; color: var(--text-main); }
+        .timer-box { background: #2c3e50; color: #fff; padding: 10px 25px; border-radius: 30px; font-size: 22px; margin-bottom: 20px; font-weight: bold; font-family: monospace; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .game-card { background: white; padding: 30px; border-radius: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); border: 2px solid #edf2f7; }
+        .grid { display: grid; grid-template-columns: repeat(5, 70px); grid-template-rows: repeat(5, 70px); gap: 12px; align-items: center; justify-items: center; }
+        .cell { width: 70px; height: 70px; display: flex; justify-content: center; align-items: center; font-size: 24px; font-weight: bold; }
+        input { width: 100%; height: 100%; text-align: center; font-size: 22px; border-radius: 50%; border: 2px solid #cbd5e0; outline: none; transition: 0.2s; color: var(--primary); }
+        input:focus { border-color: var(--primary); background: #ebf8ff; transform: scale(1.05); }
+        input:disabled { background: #f7fafc; color: #4a5568; border: none; font-weight: 800; opacity: 1; }
+        .op, .equal { font-size: 28px; color: #a0aec0; }
+        .controls { margin-top: 35px; display: flex; gap: 12px; }
+        button { padding: 12px 25px; font-size: 16px; cursor: pointer; border-radius: 15px; border: none; font-weight: bold; color: white; transition: 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn-new { background: var(--primary); }
+        .btn-hint { background: var(--hint); }
+        .btn-check { background: var(--success); }
+        button:active { transform: translateY(2px); box-shadow: none; }
+        #msg { margin-top: 25px; font-size: 18px; font-weight: bold; text-align: center; min-height: 50px; line-height: 1.6; }
+        .win-text { color: var(--success); }
+    </style>
+</head>
+<body>
+
+    <h2>🧩 數學邏輯王 (平安專用)</h2>
+    <div class="timer-box" id="timer">00:00</div>
+
+    <div class="game-card">
+        <div class="grid" id="puzzleGrid"></div>
+    </div>
+
+    <div id="msg">練習四則運算，讓每個算式都成立！</div>
+
+    <div class="controls">
+        <button class="btn-new" onclick="initGame()">更換新題目</button>
+        <button class="btn-hint" id="hintBtn" onclick="giveHint()">取得提示</button>
+        <button class="btn-check" onclick="checkAnswer()">驗證答案</button>
+    </div>
+
+<script>
+    let solution = {};
+    let timerInterval, seconds = 0, isGameOver = false;
+
+    const solve = (a, b, op) => {
+        if (op === '+') return a + b;
+        if (op === '-') return a - b;
+        if (op === '×') return a * b;
+        if (op === '÷') return a / b;
+    };
+
+    function getValidPair(op) {
+        let a, b;
+        if (op === '÷') {
+            b = Math.floor(Math.random() * 8) + 2; 
+            a = b * (Math.floor(Math.random() * 9) + 2); 
+        } else if (op === '×') {
+            a = Math.floor(Math.random() * 10) + 2;
+            b = Math.floor(Math.random() * 10) + 2;
+        } else if (op === '-') {
+            a = Math.floor(Math.random() * 50) + 20;
+            b = Math.floor(Math.random() * 15) + 5; // 確保 a > b，且結果不為 0
+        } else {
+            a = Math.floor(Math.random() * 50) + 5;
+            b = Math.floor(Math.random() * 50) + 5;
+        }
+        return [a, b];
+    }
+
+    function initGame() {
+        isGameOver = false; seconds = 0;
+        document.getElementById('msg').innerText = '💡 小秘訣：先找已經有兩個數字的算式開始算！';
+        document.getElementById('msg').className = '';
+        document.getElementById('hintBtn').disabled = false;
+        const grid = document.getElementById('puzzleGrid');
+        grid.innerHTML = '';
+        
+        const symbols = ['+', '-', '×', '÷'];
+        let success = false;
+        let hOps, vOps, v1, v2, v3, v4, r1, r2, r3, v5, r4;
+
+        // 生成邏輯：確保所有結果均大於 0 且無負數
+        while(!success) {
+            hOps = [symbols[Math.floor(Math.random()*4)], symbols[Math.floor(Math.random()*4)], symbols[Math.floor(Math.random()*4)]];
+            vOps = [symbols[Math.floor(Math.random()*4)], symbols[Math.floor(Math.random()*4)], symbols[Math.floor(Math.random()*4)]];
+            
+            [v1, v2] = getValidPair(hOps[0]); r1 = solve(v1, v2, hOps[0]);
+            [v3, v4] = getValidPair(hOps[1]); r2 = solve(v3, v4, hOps[1]);
+            
+            // 檢查直向減法是否會產生負數
+            if (vOps[0] === '-' && v1 <= v3) continue;
+            if (vOps[1] === '-' && v2 <= v4) continue;
+            if (vOps[2] === '-' && r1 <= r2) continue;
+
+            if ((v1 % v3 === 0 || vOps[0] !== '÷') && (v2 % v4 === 0 || vOps[1] !== '÷')) {
+                r3 = solve(v1, v3, vOps[0]);
+                v5 = solve(v2, v4, vOps[1]);
+                
+                // 檢查最後橫向減法是否會產生負數
+                if (hOps[2] === '-' && r3 <= v5) continue;
+
+                if (r1 % r2 === 0 || vOps[2] !== '÷') {
+                    let resV = solve(r1, r2, vOps[2]);
+                    if (r3 % v5 === 0 || hOps[2] !== '÷') {
+                        let resH = solve(r3, v5, hOps[2]);
+                        if (resH === resV && resH > 0 && resH < 500) {
+                            r4 = resH; success = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        solution = { v1, v2, r1, v3, v4, r2, r3, v5, r4 };
+        const keys = Object.keys(solution);
+        const visibleKeys = keys.sort(() => 0.5 - Math.random()).slice(0, 5);
+
+        const structure = [
+            ['in', 'v1'], ['op', hOps[0]], ['in', 'v2'], ['eq', '='], ['in', 'r1'],
+            ['op', vOps[0]], ['sp', ''],  ['op', vOps[1]], ['sp', ''],  ['op', vOps[2]],
+            ['in', 'v3'], ['op', hOps[1]], ['in', 'v4'], ['eq', '='], ['in', 'r2'],
+            ['eq', '='],  ['sp', ''],  ['eq', '='], ['sp', ''],  ['eq', '='],
+            ['in', 'r3'], ['op', hOps[2]], ['in', 'v5'], ['eq', '='], ['in', 'r4']
+        ];
+
+        structure.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'cell';
+            if (item[0] === 'in') {
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.id = item[1];
+                if (visibleKeys.includes(item[1])) {
+                    input.value = solution[item[1]];
+                    input.disabled = true;
+                }
+                div.appendChild(input);
+            } else {
+                div.className += (item[0] === 'op' ? ' op' : ' equal');
+                div.innerText = item[1] || '';
+            }
+            grid.appendChild(div);
+        });
+        startTimer();
+    }
+
+    function startTimer() {
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            seconds++;
+            let m = Math.floor(seconds/60).toString().padStart(2,'0');
+            let s = (seconds%60).toString().padStart(2,'0');
+            document.getElementById('timer').innerText = `${m}:${s}`;
+        }, 1000);
+    }
+
+    function giveHint() {
+        if (isGameOver) return;
+        const emptyInputs = Array.from(document.querySelectorAll('input:not(:disabled)')).filter(i => i.value === "");
+        if (emptyInputs.length > 0) {
+            const randomInput = emptyInputs[Math.floor(Math.random() * emptyInputs.length)];
+            randomInput.value = solution[randomInput.id];
+            randomInput.disabled = true;
+            randomInput.style.background = "#fff3bf";
+            randomInput.style.borderColor = "#f5a623";
+        }
+        if (Array.from(document.querySelectorAll('input:not(:disabled)')).filter(i => i.value === "").length === 0) {
+            document.getElementById('hintBtn').disabled = true;
+        }
+    }
+
+    function checkAnswer() {
+        if (isGameOver) return;
+        let isCorrect = Object.keys(solution).every(k => parseInt(document.getElementById(k).value) === solution[k]);
+        const msg = document.getElementById('msg');
+        if (isCorrect) {
+            clearInterval(timerInterval);
+            isGameOver = true;
+            msg.innerHTML = '<span class="win-text">🎉 答對了！你完成了一個完美的邏輯方陣！</span>';
+            document.getElementById('hintBtn').disabled = true;
+        } else {
+            msg.innerHTML = '<span style="color: #f6ad55;">數字不對喔，再用滑鼠點一下圓圈檢查算式！</span>';
+        }
+    }
+
+    initGame();
+</script>
+</body>
+</html>
